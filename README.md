@@ -58,6 +58,38 @@ The bundle is self-registering:
 - Doctrine attribute mappings are registered automatically
 - ApiPlatform mapping paths are registered automatically
 
+### Storage
+
+By default (`storage: app`) the entities are mapped into the app's default entity manager, so
+their tables live in the app database next to the app's own.
+
+With `storage: sqlite`, organizations, contacts, activities, audiences and subscriptions live in
+their own SQLite file. The bundle adds an `outreach` DBAL connection and an `outreach` entity
+manager, turns off auto-mapping of the bundle in the app's entity manager, and passes the
+`outreach` entity manager to its own services. The app's schema and migrations never see the
+outreach tables.
+
+```yaml
+survos_outreach:
+    storage: sqlite
+    database_path: '%env(OUTREACH_DATABASE)%'   # a file on a persistent volume
+
+parameters:
+    env(OUTREACH_DATABASE): '%kernel.project_dir%/var/outreach.db'
+```
+
+```bash
+bin/console doctrine:schema:update --em=outreach --force
+```
+
+`storage` is read when the container is built, so it cannot come from an env var; the path can.
+An app service that reads or writes outreach entities should ask
+`ManagerRegistry::getManagerForClass()` or inject `doctrine.orm.outreach_entity_manager`, not
+autowire `EntityManagerInterface`, which is the app's default entity manager.
+
+The storage is SQLite, not DuckDB as in lingua-bundle: these are Doctrine ORM entities with
+relations and unique keys, and Doctrine has no DuckDB driver.
+
 Optional configuration:
 
 ```yaml
